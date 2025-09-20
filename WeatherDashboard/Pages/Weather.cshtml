@@ -1,0 +1,305 @@
+﻿@page
+@model WeatherModel
+@{
+    ViewData["Title"] = "Weather Dashboard";
+}
+
+<style>
+    /* --- Top search bar --- */
+    .search-wrap {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: .35rem;
+        margin: 24px auto 36px auto;
+        text-align: center;
+    }
+
+    #searchForm {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0;
+    }
+
+    .search-input {
+        width: min(720px, 80vw);
+        padding: 12px 16px;
+        border: 1px solid #d5d9e0;
+        outline: none;
+        border-right: none;
+        border-radius: 9999px 0 0 9999px; /* pill left */
+        font-size: 1rem;
+        transition: border-color .2s, box-shadow .2s;
+        background: #fff;
+    }
+
+        .search-input:focus {
+            border-color: #3b82f6;
+            box-shadow: 0 0 0 3px rgba(59,130,246,.15);
+        }
+
+    .search-btn {
+        padding: 12px 18px;
+        border: 1px solid #3b82f6;
+        border-left: none;
+        background: #3b82f6;
+        color: #fff;
+        cursor: pointer;
+        border-radius: 0 9999px 9999px 0; /* pill right */
+        font-weight: 600;
+        letter-spacing: .2px;
+    }
+
+        .search-btn:hover {
+            background: #2563eb;
+            border-color: #2563eb;
+        }
+
+    .hint {
+        color: #6b7280;
+        font-size: .9rem;
+    }
+
+    /* --- Layout + cards --- */
+    .container {
+        max-width: 1100px;
+        margin: 0 auto;
+        padding: 0 16px 40px 16px;
+    }
+
+    .grid {
+        display: grid;
+        gap: 16px;
+        grid-template-columns: 1fr; /* mobile */
+    }
+   
+    @@media (min-width: 980px) {
+        .grid {
+            grid-template-columns: 320px 1fr;
+        }
+    }
+
+    .card {
+        background: #fff;
+        border-radius: 16px;
+        box-shadow: 0 8px 24px rgba(16,24,40,.06);
+        border: 1px solid #eef2f7;
+        padding: 18px 20px;
+    }
+
+        .card h2, .card h3 {
+            margin-top: 0;
+        }
+
+    /* table */
+    .table {
+        width: 100%;
+        border-collapse: collapse;
+    }
+
+        .table th, .table td {
+            padding: 10px 8px;
+            border-bottom: 1px solid #eef2f7;
+            text-align: left;
+        }
+
+        .table th {
+            font-weight: 600;
+            color: #374151;
+        }
+
+    /* small badges/rows */
+    .kv {
+        margin: .25rem 0;
+    }
+
+        .kv b {
+            display: inline-block;
+            min-width: 124px;
+            color: #374151;
+        }
+
+    .big-temp {
+        font-size: 42px;
+        font-weight: 700;
+        margin: 0 0 6px 0;
+    }
+
+    .subtle {
+        color: #6b7280;
+        font-size: .95rem;
+    }
+
+    canvas {
+        max-width: 100%;
+    }
+</style>
+
+<div class="search-wrap">
+    <form id="searchForm" method="get" autocomplete="off">
+        <input id="place" class="search-input" list="placeList" placeholder="Search for places (e.g., “Cape Town ZA”)" />
+        <datalist id="placeList"></datalist>
+
+        <!-- hidden fields bound to PageModel -->
+        <input type="hidden" id="city" name="city" value="@Model.City" />
+        <input type="hidden" id="country" name="country" value="@Model.Country" />
+
+        <button type="submit" class="search-btn">Search</button>
+    </form>
+    <small id="placeHint" class="hint"></small>
+</div>
+
+<div class="container">
+    @if (Model.Error != null)
+    {
+        <div class="card" style="border-color:#fecaca;background:#fff1f2;">
+            <div style="color:#b91c1c">@Model.Error</div>
+        </div>
+    }
+    else if (Model.Data != null)
+    {
+        <div class="grid">
+            <!-- Left: current summary -->
+            <div class="card">
+                <div class="big-temp">@Model.Data.Current.TemperatureC&deg;C</div>
+                <div class="subtle">@Model.Data.City, @Model.Data.Country</div>
+                <div class="kv"><b>Wind:</b> @Model.Data.Current.WindSpeedMs m/s (@Model.Data.Current.WindDirectionDeg&deg;)</div>
+                <div class="kv"><b>As of (UTC):</b> @Model.Data.Current.Timestamp</div>
+            </div>
+
+            <!-- Right: trend + 7-day -->
+            <div class="card">
+                <h3 style="margin-bottom:12px;">Temperature Trend</h3>
+                <canvas id="tempChart"></canvas>
+            </div>
+        </div>
+
+        <div class="card" style="margin-top:16px;">
+            <h3>Next 7 Days</h3>
+            <table class="table">
+                <thead>
+                    <tr>
+                        <th>Date</th>
+                        <th>Min (°C)</th>
+                        <th>Max (°C)</th>
+                        <th>Precip Prob (%)</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var d in Model.Data.Daily)
+                    {
+                        <tr>
+                            <td>@d.Date.ToString("yyyy-MM-dd")</td>
+                            <td>@d.TMinC</td>
+                            <td>@d.TMaxC</td>
+                            <td>@d.PrecipProbPct</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+        <script>
+            // Chart
+            const labels = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.Data.Daily.Select(d => d.Date.ToString("MM-dd"))));
+            const maxes = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.Data.Daily.Select(d => d.TMaxC)));
+            const mins = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.Data.Daily.Select(d => d.TMinC)));
+            new Chart(document.getElementById('tempChart').getContext('2d'), {
+                type: 'line',
+                data: { labels, datasets: [{ label: 'Max °C', data: maxes }, { label: 'Min °C', data: mins }] },
+                options: {
+                    responsive: true,
+                    plugins: { legend: { display: true } },
+                    scales: { x: { grid: { display: false } }, y: { grid: { color: '#f1f5f9' } } }
+                }
+            });
+        </script>
+    }
+</div>
+
+<script>
+    (function () {
+        const placeInput = document.getElementById('place');
+        const placeList = document.getElementById('placeList');
+        const placeHint = document.getElementById('placeHint');
+        const cityHidden = document.getElementById('city');
+        const countryHidden = document.getElementById('country');
+        const form = document.getElementById('searchForm');
+
+        function debounce(fn, ms) { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; }
+        async function fetchJson(u) { const r = await fetch(u, { headers: { 'Accept': 'application/json' } }); if (!r.ok) return []; return await r.json(); }
+
+        function parsePlace(raw) {
+            let q = raw.trim().replace(/\s+/g, ' ');
+            if (!q) return { cityOnly: '', countryText: '' };
+
+            const commaParts = q.split(',');
+            let cityOnly = commaParts[0].trim();
+            let tail = commaParts.slice(1).join(' ').trim();
+
+            let countryText = '';
+            if (!tail) {
+                const tokens = cityOnly.split(' ');
+                if (tokens.length >= 2) {
+                    const last = tokens[tokens.length - 1];
+                    if (/^[A-Za-z]{2}$/.test(last)) { countryText = last.toUpperCase(); cityOnly = tokens.slice(0, -1).join(' '); }
+                }
+            } else {
+                const tailTokens = tail.split(' ');
+                const last = tailTokens[tailTokens.length - 1];
+                countryText = /^[A-Za-z]{2}$/.test(last) ? last.toUpperCase() : tail;
+            }
+            return { cityOnly: cityOnly.trim(), countryText: countryText.trim() };
+        }
+
+        async function suggestPlaces() {
+            const q = placeInput.value.trim();
+            if (q.length < 2) { placeList.innerHTML = ''; placeHint.textContent = ''; return; }
+
+            const { cityOnly, countryText } = parsePlace(q);
+            const url = `/api/geo/suggest?name=${encodeURIComponent(cityOnly)}${countryText ? `&country=${encodeURIComponent(countryText)}` : ''}`;
+            const items = await fetchJson(url);
+
+            placeList.innerHTML = items.map(i => `<option value="${i.label}"></option>`).join('');
+            placeHint.textContent = items.length ? `Top: ${items[0].label}` : '';
+        }
+
+        async function resolveSelectionToCityCountry() {
+            const q = placeInput.value.trim();
+            if (!q) return false;
+
+            const { cityOnly, countryText } = parsePlace(q);
+            if (!cityOnly) return false;
+
+            const url = `/api/geo/suggest?name=${encodeURIComponent(cityOnly)}${countryText ? `&country=${encodeURIComponent(countryText)}` : ''}`;
+            const items = await fetchJson(url);
+
+            if (items.length) {
+                cityHidden.value = items[0].name;
+                countryHidden.value = (items[0].country || '').toUpperCase();
+                return true;
+            }
+            cityHidden.value = cityOnly;
+            countryHidden.value = /^[A-Za-z]{2}$/.test(countryText) ? countryText.toUpperCase() : countryText;
+            return true;
+        }
+
+        placeInput.addEventListener('input', debounce(suggestPlaces, 250));
+        placeInput.addEventListener('change', resolveSelectionToCityCountry);
+
+        form.addEventListener('submit', async (e) => {
+            const ok = await resolveSelectionToCityCountry();
+            if (!ok) {
+                e.preventDefault();
+                placeHint.textContent = 'Please enter a city (and optional country).';
+                placeHint.style.color = 'crimson';
+            }
+        });
+
+        if (cityHidden.value) {
+            placeInput.value = cityHidden.value + (countryHidden.value ? `, ${countryHidden.value}` : '');
+        }
+    })();
+</script>
