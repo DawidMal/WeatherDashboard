@@ -173,15 +173,15 @@ public record WeatherApiResponse(
 
 public record CurrentWeather(
     DateTime Timestamp,
-    double TemperatureC,
-    double WindSpeedMs,
-    double WindDirectionDeg);
+    float TemperatureC,
+    float WindSpeedMs,
+    float WindDirectionDeg);
 
 public record DailyForecast(
     DateTime Date,
-    double TMinC,
-    double TMaxC,
-    double PrecipProbPct);
+    float TMinC,
+    float TMaxC,
+    float PrecipProbPct);
 
 public interface IWeatherClient
 {
@@ -224,7 +224,7 @@ public class WeatherClient : IWeatherClient
         return forecast;
     }
 
-    private async Task<(double lat, double lon, string name, string country)> GeocodeAsync(string city, string? country)
+    private async Task<(float lat, float lon, string name, string country)> GeocodeAsync(string city, string? country)
     {
         var http = _httpClientFactory.CreateClient("geocoding");
 
@@ -257,7 +257,7 @@ public class WeatherClient : IWeatherClient
         return (r.latitude, r.longitude, r.name, r.country_code);
     }
 
-    private async Task<WeatherApiResponse> GetForecastAsync(double lat, double lon, string name, string country)
+    private async Task<WeatherApiResponse> GetForecastAsync(float lat, float lon, string name, string country)
     {
         var http = _httpClientFactory.CreateClient("open-meteo");
 
@@ -320,16 +320,16 @@ public class WeatherClient : IWeatherClient
     private sealed class Current
     {
         public string time { get; set; } = "";         // ISO
-        public double temperature_2m { get; set; }     // °C
-        public double wind_speed_10m { get; set; }     // m/s
-        public double wind_direction_10m { get; set; } // °
+        public float temperature_2m { get; set; }     // Â°C
+        public float wind_speed_10m { get; set; }     // m/s
+        public float wind_direction_10m { get; set; } // Â°
     }
     private sealed class DailyBlock
     {
         public string[] time { get; set; } = Array.Empty<string>();
-        public double[] temperature_2m_max { get; set; } = Array.Empty<double>();
-        public double[] temperature_2m_min { get; set; } = Array.Empty<double>();
-        public double[]? precipitation_probability_mean { get; set; }
+        public float[] temperature_2m_max { get; set; } = Array.Empty<float>();
+        public float[] temperature_2m_min { get; set; } = Array.Empty<float>();
+        public float[]? precipitation_probability_mean { get; set; }
     }
 }
 
@@ -343,8 +343,8 @@ file sealed class GeoItem
     public string name { get; set; } = "";
     public string? admin1 { get; set; } = "";
     public string country_code { get; set; } = "";
-    public double latitude { get; set; }
-    public double longitude { get; set; }
+    public float latitude { get; set; }
+    public float longitude { get; set; }
 }
 
 // REST Countries DTOs + simple record
